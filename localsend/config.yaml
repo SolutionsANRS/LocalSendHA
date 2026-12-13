@@ -1,7 +1,7 @@
 name: LocalSendHA
 slug: localsend_nas
 description: Recevez vos fichiers LocalSend directement sur un partage réseau.
-version: "0.3.1"
+version: "0.4.0"
 url: https://github.com/SolutionsANRS/LocalSendHA
 arch: [aarch64, amd64]
 startup: application

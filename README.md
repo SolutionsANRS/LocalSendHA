@@ -32,6 +32,14 @@ Pour NFS, utilisez le chemin exporté par le NAS. Saisissez les identifiants uni
 4. Enregistrez. Revenez dans LocalSendHA et cliquez sur **Actualiser**. Choisissez le partage, puis ouvrez un dossier ou cliquez sur **Nouveau dossier**. La création est immédiate.
 5. Cliquez sur **Tester l’écriture**, puis **Choisir ce dossier**. Le contrôle écrit, relit et supprime un fichier temporaire. Le chemin sélectionné est créé au besoin. Les transferts déjà acceptés conservent leur destination initiale.
 
+## Convertir les photos HEIC en JPG
+
+Dans **Réception**, cochez **Convertir les photos HEIC en JPG** puis cliquez sur **Enregistrer la réception**. Aucun redémarrage nécessaire. La case est décochée par défaut. Les fichiers déjà enregistrés restent inchangés.
+
+Pour les nouveaux envois, seule la photo principale du fichier .HEIC est enregistrée en .jpg (qualité 93). Le JPEG utilise une compression avec perte. Il ne conserve pas les données de profondeur ni le HDR d’origine. Les données EXIF, y compris les coordonnées GPS éventuelles, et le profil ICC sont repris si disponibles. Un doublon reçoit un suffixe numérique.
+
+Le traitement se fait sur le serveur, une photo à la fois. Si la conversion échoue ou si le fichier dépasse 128 Mio ou 64 mégapixels, LocalSendHA conserve le HEIC et le signale dans Activité récente.
+
 ## Recevoir des fichiers
 
 Dans **Réception**, choisissez un nom et une limite en Mio. Cliquez sur **Enregistrer la réception**. Ce bouton fonctionne même si le NAS est hors ligne. Les préférences sont conservées dans /data/preferences.json. L’onglet Configuration de Home Assistant affiche ses propres valeurs initiales. Une valeur changée dans cet onglet peut remplacer la préférence correspondante au redémarrage. Utilisez l’interface web pour les réglages courants et Configuration pour le PIN.
@@ -51,6 +59,6 @@ Version expérimentale. Le client de test et le stockage simulé vérifient les 
 
 ## Publier une mise à jour
 
-Avec Python 3.13 ou 3.14 et OpenSSL dans le PATH, installez les dépendances avec `python -m pip install aiohttp==3.14.5 PyYAML` puis lancez `python test_receiver.py`. Testez sur Home Assistant OS avant diffusion. Incrémentez la version de localsend/config.yaml, mettez à jour localsend/CHANGELOG.md et publiez les modifications sur la branche principale. Les installations issues de ce dépôt peuvent détecter la mise à jour après actualisation de la boutique. Une publication GitHub seule sans changement de version ne suffit pas.
+Avec Python 3.13 ou 3.14 et OpenSSL dans le PATH, installez les dépendances avec `python -m pip install aiohttp==3.14.5 Pillow==13.0.0 pillow-heif==1.9.0 PyYAML` puis lancez `python test_receiver.py`. Testez sur Home Assistant OS avant diffusion. Incrémentez la version de localsend/config.yaml, mettez à jour localsend/CHANGELOG.md et publiez les modifications sur la branche principale. Les installations issues de ce dépôt peuvent détecter la mise à jour après actualisation de la boutique. Une publication GitHub seule sans changement de version ne suffit pas.
 
 Code sous licence MIT. [Icône originale LocalSend](https://github.com/localsend/localsend/blob/main/app/assets/img/logo-128.png) distribuée sous [licence Apache 2.0](localsend/LocalSend-LICENSE). Ce projet est indépendant de LocalSend et de Home Assistant.

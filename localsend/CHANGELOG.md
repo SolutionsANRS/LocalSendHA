@@ -1,3 +1,7 @@
+# 0.4.0
+
+- Nouvelle case dans Réception pour convertir les prochains envois HEIC en JPG. Désactivée par défaut. Le HEIC est conservé si la conversion échoue.
+
 # 0.3.1
 
 - L’interface démarre même si le PIN est absent ou invalide. La réception reste suspendue jusqu’à la saisie de six chiffres dans Configuration, suivie d’un redémarrage.

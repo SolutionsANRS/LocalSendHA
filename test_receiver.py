@@ -1,5 +1,7 @@
 import asyncio
 import hashlib
+import io
+from PIL import Image
 import json
 import tempfile
 import socket
@@ -133,6 +135,32 @@ async def test(root):
                        token=s["files"]["f"]), data=data)
             assert (root/"NAS/Album/Photo 16_32.jpg").read_bytes() == data
             assert (await call("state"))["events"][0]["ok"]
+            album = root / "NAS/Album"
+            async def photo(name, payload):
+                meta.update(fileName=name, size=len(payload), sha256=hashlib.sha256(payload).hexdigest())
+                session = await post(prep, json=body)
+                await post("upload", params=dict(sessionId=session["sessionId"], fileId="f",
+                           token=session["files"]["f"]), data=payload)
+
+            buffer = io.BytesIO()
+            Image.new("RGB", (96, 64), "red").save(buffer, "HEIF")
+            heic = buffer.getvalue()
+            assert not (await call("state"))["values"]["heic_to_jpg"]
+            await photo("original.HEIC", heic)
+            assert (album / "original.HEIC").read_bytes() == heic
+            await call("receiver", heic_to_jpg=True)
+            assert r.Settings(original.copy(), root).cfg["heic_to_jpg"]
+            for name in ("IMG_5204.HEIC", "IMG_5204.heic"):
+                await photo(name, heic)
+                assert not (album/name).exists()
+            for name in ("IMG_5204.jpg", "IMG_5204 (1).jpg"):
+                with Image.open(album/name) as image:
+                    assert image.format == "JPEG" and image.size == (96, 64)
+                    assert image.getpixel((20, 20))[0] > 220
+            await photo("invalid.HEIC", b"invalid")
+            assert (album/"invalid.HEIC").read_bytes() == b"invalid"
+            assert not list(album.glob("*.part"))
+            print("OK HEIC off/on, JPEG pixels, duplicates, fallback, cleanup")
             r.copy_exclusive(folder/"été.jpg", root/"copy")
             assert (root/"copy").read_bytes() == data
             print("OK panel, access, persistence, album, photo name, exclusive copy")

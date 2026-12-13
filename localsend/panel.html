@@ -22,6 +22,9 @@ details{border-radius:16px;background:var(--soft);padding:13px 16px;margin:12px 
 #receiver{width:100%}footer{text-align:center;color:var(--muted);font-size:13px;margin:12px}#folders:empty{display:none}#folders button{font-weight:500;color:inherit}#trail button{background:var(--soft);padding:4px 11px}#status{padding:7px 14px}#device{overflow-wrap:anywhere}
 @media(prefers-color-scheme:dark){body{--accent:#82d5c8;--soft:#203f3a;--line:#364845;--card:#1b2926;--muted:#b3c9c4;background:linear-gradient(140deg,#101513,#1a2624);color:#e1eeea}input,select{background:#121f1d;color-scheme:dark}}
 @media(max-width:500px){section{padding:17px}.actions{display:grid;grid-template-columns:1fr}.brand{font-size:21px}#status{font-size:12px}}
+.photo-option{display:flex;align-items:flex-start;gap:11px;cursor:pointer;margin:16px 0 0}
+.photo-option input{width:19px;height:19px;flex:none;margin:2px 0;accent-color:var(--accent);cursor:pointer}
+.photo-option small{display:block;font-weight:400;margin-top:3px}
 </style>
 <main>
 <header><div class="brand"><img src="./icon.png" alt="" width="44" height="44"><span>LocalSend<b>HA</b></span></div><span id="status">Connexion…</span></header>
@@ -45,15 +48,16 @@ details{border-radius:16px;background:var(--soft);padding:13px 16px;margin:12px 
 <div><section><h2>Réception</h2>
 <label for="alias">Nom visible dans LocalSend</label><input id="alias" maxlength="48">
 <label for="limit">Limite par envoi (Mio)</label><input id="limit" type="number" min="1" max="1048576">
+<label class="photo-option"><input id="heic" type="checkbox"><span>Convertir les photos HEIC en JPG<small>Seul le JPG sera enregistré. En cas d’échec, le fichier HEIC sera conservé.</small></span></label>
 <p><small>1 024 Mio = 1 Gio. Le PIN se modifie dans l’onglet Configuration de Home Assistant.</small></p><button class="primary" id="receiver">Enregistrer la réception</button><div id="feedback" role="status"></div>
 </section>
 <section><h2>Activité récente</h2><div id="events"></div><small>30 derniers événements depuis le démarrage.</small></section></div></div>
-<footer>LocalSendHA 0.3.1 · Projet indépendant compatible avec <a href="https://localsend.org/fr" target="_blank" rel="noopener">LocalSend</a> · <a href="https://github.com/SolutionsANRS/LocalSendHA" target="_blank" rel="noopener">GitHub</a></footer></main>
+<footer>LocalSendHA 0.4.0 · Projet indépendant compatible avec <a href="https://localsend.org/fr" target="_blank" rel="noopener">LocalSend</a> · <a href="https://github.com/SolutionsANRS/LocalSendHA" target="_blank" rel="noopener">GitHub</a></footer></main>
 <script>
 const $=id=>document.getElementById(id)
 let dirs=[],busy=false,available=[]
 function note(msg,error=false){$('notice').textContent=msg;$('notice').className=error?'bad':''}
-function values(){return {alias:$('alias').value.trim(),max_mb:Number($('limit').value),share_name:$('share').value,folder:dirs.join('/')||'.'}}
+function values(){return {alias:$('alias').value.trim(),max_mb:Number($('limit').value),heic_to_jpg:$('heic').checked,share_name:$('share').value,folder:dirs.join('/')||'.'}}
 async function api(action){
  const r=await fetch('./api',{method:'POST',headers:{'Content-Type':'application/json','X-LocalSendHA':'1'},body:JSON.stringify({action,...values()}),signal:AbortSignal.timeout(25000)})
  const data=await r.json();if(!r.ok)throw Error(data.error||'Connexion impossible');return data
@@ -111,7 +115,7 @@ async function state(init=false){
  $('events').replaceChildren()
  for(const e of events){const a=document.createElement('article'),t=document.createElement('time');t.textContent=new Date(e.at*1000).toLocaleString('fr');a.append(t,e.message);if(!e.ok)a.className='bad';$('events').append(a)}
  if(!events.length)$('events').textContent='En attente du premier envoi.'
- if(init){$('alias').value=v.alias;$('limit').value=v.max_mb;dirs=v.folder==='.'?[]:v.folder.split('/');await refresh(v.share_name)}
+ if(init){$('alias').value=v.alias;$('limit').value=v.max_mb;$('heic').checked=v.heic_to_jpg===true;dirs=v.folder==='.'?[]:v.folder.split('/');await refresh(v.share_name)}
 }
 $('refresh').onclick=()=>run(()=>refresh($('share').value))
 $('share').onchange=()=>run(()=>{dirs=[];return list()})
@@ -131,7 +135,7 @@ $('receiver').onclick=async()=>{
  try{
   const v=await api('receiver')
   $('device').textContent=v.alias
-  feedback.textContent='Nom et limite enregistrés. Actualisez les appareils dans LocalSend.'
+  feedback.textContent='Réglages enregistrés. Conversion HEIC en JPG '+(v.heic_to_jpg?'activée.':'désactivée.')
  }catch(e){feedback.className='bad';feedback.textContent=e.message}
  finally{b.disabled=false}
 }

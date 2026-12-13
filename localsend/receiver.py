@@ -17,6 +17,10 @@ from contextlib import contextmanager, suppress
 from pathlib import Path
 
 from aiohttp import web
+from PIL import Image
+from pillow_heif import register_heif_opener
+
+register_heif_opener(thumbnails=False, decode_threads=2)
 
 GROUP = ("224.0.0.167", 53317)
 API = "/api/localsend/v2/"
@@ -120,10 +124,25 @@ def explain(exc):
             errno.ETIMEDOUT: "Le NAS ne répond pas."}.get(exc.errno, str(exc))
 
 
+def encode_jpeg(source, output):
+    if source.stat().st_size > 128 * 1024**2:
+        raise ValueError("HEIC supérieur à 128 Mio")
+    with Image.open(source, formats=["HEIF"]) as image:
+        if image.width * image.height > 64_000_000:
+            raise ValueError("Photo supérieure à 64 mégapixels")
+        image.load()
+        metadata = {k: image.info[k] for k in ("exif", "icc_profile") if image.info.get(k)}
+        with image.convert("RGB") as rgb, output.open("xb") as stream:
+            rgb.save(stream, format="JPEG", quality=93, **metadata)
+            stream.flush()
+            os.fsync(stream.fileno())
+
+
 class Settings:
-    keys = ("alias", "share_name", "folder", "max_mb")
+    keys = ("alias", "share_name", "folder", "max_mb", "heic_to_jpg")
 
     def __init__(self, cfg, data):
+        cfg.setdefault("heic_to_jpg", False)
         self.cfg = cfg
         self.defaults = {k: cfg[k] for k in self.keys}
         self.path = data / "preferences.json"
@@ -132,7 +151,7 @@ class Settings:
         if self.path.exists():
             saved = json.loads(self.path.read_text(encoding="utf8"))
             for key in self.keys:
-                if saved["defaults"][key] == cfg[key]:
+                if saved["defaults"].get(key) == cfg[key] and key in saved["values"]:
                     cfg[key] = saved["values"][key]
 
     def record(self, message, ok=False):
@@ -211,6 +230,7 @@ def application(cfg, fingerprint, storage=destination, settings=None, info=None)
                 protocol="https", download=False)
     sessions, failures = {}, {}
     slots = asyncio.Semaphore(4)
+    conversion = asyncio.Lock()
 
     async def register(req):
         return web.json_response(dict(info, alias=cfg["alias"]))
@@ -268,7 +288,8 @@ def application(cfg, fingerprint, storage=destination, settings=None, info=None)
             record("NAS indisponible · " + explain(exc))
             raise web.HTTPServiceUnavailable()
         sid = secrets.token_hex(24)
-        sessions[sid] = dict(ip=ip, pending=pending, last=now, active=0, dest=(share, base))
+        sessions[sid] = dict(ip=ip, pending=pending, last=now, active=0,
+                             dest=(share, base, cfg.get("heic_to_jpg", False)))
         return web.json_response(dict(sessionId=sid, files={k:v[0] for k,v in pending.items()}))
 
     async def transfer(req):
@@ -306,7 +327,7 @@ def application(cfg, fingerprint, storage=destination, settings=None, info=None)
             if not session["active"] and not session["pending"]:
                 sessions.pop(sid, None)
 
-    async def receive(req, names, size, digest, alive, share, base):
+    async def receive(req, names, size, digest, alive, share, base, convert):
         context = storage(share, base + names[:-1])
         root = await asyncio.to_thread(context.__enter__)
         temp = root / (".localsend-" + secrets.token_hex(16) + ".part")
@@ -335,7 +356,29 @@ def application(cfg, fingerprint, storage=destination, settings=None, info=None)
                 await asyncio.to_thread(stream.close)
             if not alive():
                 raise web.HTTPConflict()
-            return await asyncio.to_thread(publish, temp, root / names[-1])
+            target = root / names[-1]
+            if convert and target.suffix.lower() == ".heic":
+                jpeg = temp.with_suffix(".jpg.part")
+                try:
+                    async with conversion:
+                        if not alive():
+                            raise web.HTTPConflict()
+                        await asyncio.to_thread(encode_jpeg, temp, jpeg)
+                    if not alive():
+                        raise web.HTTPConflict()
+                    return await asyncio.to_thread(publish, jpeg, target.with_suffix(".jpg"))
+                except web.HTTPException:
+                    raise
+                except Exception as exc:
+                    log.warning("Conversion HEIC impossible : %s", exc)
+                    if not alive():
+                        raise web.HTTPConflict()
+                    original = await asyncio.to_thread(publish, temp, target)
+                    record(f"Conversion JPG impossible · original conservé sous {original.name}")
+                    return original
+                finally:
+                    await asyncio.to_thread(jpeg.unlink, missing_ok=True)
+            return await asyncio.to_thread(publish, temp, target)
         finally:
             try:
                 await asyncio.to_thread(temp.unlink, missing_ok=True)
@@ -418,7 +461,10 @@ def panel(settings, info, trusted="172.30.32.2", backend=browse):
                 if type(limit) != int or not 1 <= limit <= 1048576:
                     raise ValueError
                 values = {k:settings.cfg[k] for k in settings.keys}
-                values.update(alias=alias.strip(), max_mb=limit)
+                convert = body.get("heic_to_jpg", values["heic_to_jpg"])
+                if type(convert) is not bool:
+                    raise ValueError
+                values.update(alias=alias.strip(), max_mb=limit, heic_to_jpg=convert)
                 settings.save(values)
                 info["alias"] = values["alias"]
                 if hasattr(settings, "announce"):
