@@ -1,0 +1,14 @@
+configuration:
+  alias:
+    name: Nom affiché dans LocalSend
+  share_name:
+    name: Nom du stockage réseau dans Home Assistant
+    description: Par exemple NAS, avec les mêmes majuscules.
+  folder:
+    name: Dossier de réception
+    description: Chemin relatif au partage, par exemple Archives/Photos. Utilisez . pour la racine.
+  pin:
+    name: Code PIN LocalSend
+    description: Choisissez 6 chiffres avant le premier démarrage.
+  max_mb:
+    name: Taille maximale par envoi (Mio)

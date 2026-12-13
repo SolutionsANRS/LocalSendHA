@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LocalSendHA</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f2f6f8;color:#142f40;font:15px/1.5 system-ui,sans-serif;--line:#dce5ea;--card:white;--muted:#516b7a;--accent:#007666;--soft:#e6f5f2}
+main{max-width:1060px;margin:auto;padding:28px 4%}header,.row,.brand,nav{display:flex;align-items:center;gap:10px;flex-wrap:wrap}header{justify-content:space-between;margin-bottom:24px}.brand{font-size:23px;font-weight:750;letter-spacing:-.7px}.brand svg{background:#007666;border-radius:13px;padding:8px;color:white}
+.grid{display:grid;grid-template-columns:1.55fr 1fr;gap:18px;align-items:start}section{border:1px solid var(--line);border-radius:18px;background:var(--card);padding:22px;margin-bottom:16px;min-width:0}
+h2{font-size:18px;margin:0 0 12px}p,small,time{color:var(--muted)}p{margin:6px 0 14px}small,time{font-size:13px}label{display:block;font-weight:600;margin:14px 0 6px;font-size:14px}
+button,input,select{font:inherit;color:inherit;border:1px solid var(--line);background:var(--card);padding:10px 12px;border-radius:10px;min-width:0;max-width:100%}input,select{width:100%}button{cursor:pointer;font-weight:600;font-size:14px}button:hover,button:focus-visible{background:var(--soft);color:var(--accent)}button:disabled{opacity:.55;cursor:wait}.primary{background:#007666;color:white;border-color:#007666}.row>*:first-child{flex:1}
+#active{background:#12384b;color:white;border-radius:16px;padding:18px 22px;margin-bottom:18px;overflow-wrap:anywhere}#active small{color:#abdcd9}#path{font-weight:600;font-size:18px;margin-top:3px}
+#folders{border:1px solid var(--line);border-radius:12px;max-height:270px;overflow:auto;min-height:110px;margin-bottom:12px}#folders button{border:0;border-bottom:1px solid var(--line);width:100%;text-align:left;border-radius:0;display:flex;gap:12px;align-items:center;overflow-wrap:anywhere}#folders button:after{content:"›";margin-left:auto;color:var(--muted)}#folders p{padding:10px}svg{flex:none}nav{gap:4px;margin:10px 0}nav button{padding:5px;border:0;color:var(--accent);overflow-wrap:anywhere}
+#notice:not(:empty),#status{background:var(--soft);color:var(--accent);border-radius:10px;padding:9px 12px;font-size:14px;overflow-wrap:anywhere}#notice:not(:empty){margin:12px 0}.bad{color:#b43e26!important;background:#ffede8!important}#events{max-height:300px;overflow:auto}article{padding:10px;border-left:3px solid var(--accent);margin-bottom:10px;overflow-wrap:anywhere;background:var(--soft);border-radius:5px}article.bad{border-color:#b43e26}time{display:block}#create{margin:12px 0}[hidden]{display:none!important}.actions{margin-top:16px}.actions button{flex:1}
+@media(max-width:740px){.grid{display:block}main{padding:16px 3%}section{padding:16px}header{margin-bottom:14px}}
+@media(prefers-color-scheme:dark){body{background:#101b22;color:#e3edf2;--card:#192a34;--line:#344954;--soft:#173c3b;--accent:#77e1cc;--muted:#b0c1cc}}
+body{--accent:#006b5f;--soft:#cce8e2;--line:#c8d8d4;--muted:#465d58;color:#191c1b;background:linear-gradient(145deg,#f9fcfa,#e7f3f0);min-height:100vh}
+main{max-width:1120px}.brand{font-size:25px}.brand b{color:var(--accent)}.brand img{border-radius:13px}
+button,#status{border-radius:30px;font-weight:650}button{padding:10px 17px;color:var(--accent)}.primary{background:var(--accent);color:var(--card);border:0}.primary:hover{background:var(--soft);color:var(--accent)}
+section{border-radius:26px;padding:24px;box-shadow:0 6px 25px #00342c05}
+h2{font-size:21px;letter-spacing:-.6px}#active{border-radius:24px;background:var(--soft);color:var(--accent);padding:19px 25px}#active small{color:inherit}#path{font-size:23px;letter-spacing:-.5px}
+details{border-radius:16px;background:var(--soft);padding:13px 16px;margin:12px 0;color:var(--accent)}summary{cursor:pointer;font-weight:700}ol{padding-left:20px;font-size:14px}li{margin:8px 0}a{color:var(--accent);font-weight:650}
+#guide a{display:inline-block;padding:9px 16px;background:var(--accent);color:var(--card);border-radius:24px;text-decoration:none;font-size:14px}#feedback:not(:empty){font-size:14px;padding:10px;border-radius:12px;margin-top:8px;color:var(--accent)}
+#receiver{width:100%}footer{text-align:center;color:var(--muted);font-size:13px;margin:12px}#folders:empty{display:none}#folders button{font-weight:500;color:inherit}#trail button{background:var(--soft);padding:4px 11px}#status{padding:7px 14px}#device{overflow-wrap:anywhere}
+@media(prefers-color-scheme:dark){body{--accent:#82d5c8;--soft:#203f3a;--line:#364845;--card:#1b2926;--muted:#b3c9c4;background:linear-gradient(140deg,#101513,#1a2624);color:#e1eeea}input,select{background:#121f1d;color-scheme:dark}}
+@media(max-width:500px){section{padding:17px}.actions{display:grid;grid-template-columns:1fr}.brand{font-size:21px}#status{font-size:12px}}
+</style>
+<main>
+<header><div class="brand"><img src="./icon.png" alt="" width="44" height="44"><span>LocalSend<b>HA</b></span></div><span id="status">Connexion…</span></header>
+<div id="active" class="row"><div><small>Destination configurée</small><div id="path">Chargement…</div></div><div><small>Nom de l’appareil</small><div id="device"></div></div></div>
+<div class="grid"><section><h2>Où enregistrer les fichiers ?</h2>
+<details id="guide"><summary id="help">＋ Ajouter un stockage réseau</summary>
+<ol><li>Dans Home Assistant, ouvrez <b>Paramètres → Système → Stockage</b>, puis <b>Ajouter un stockage réseau</b>.</li>
+<li>Donnez un nom au montage, par exemple <b>NAS</b>. Pour l’utilisation, choisissez <b>Partage</b>.</li>
+<li>Pour un partage Windows ou SMB, sélectionnez <b>CIFS</b>. Pour <b>\\192.168.1.50\Photos</b>, indiquez <b>192.168.1.50</b> dans Serveur et <b>Photos</b> dans Partage distant.</li>
+<li>Renseignez le compte du NAS autorisé à écrire. Pour NFS, utilisez le chemin exporté par le NAS. Enregistrez puis revenez ici et cliquez sur <b>Actualiser</b>.</li></ol>
+<a target="_blank" rel="noopener noreferrer" href="https://my.home-assistant.io/redirect/storage/">Ouvrir Stockage dans Home Assistant ↗</a>
+</details>
+<label for="share">Stockage réseau</label><div class="row"><select id="share"></select><button id="refresh">Actualiser</button></div>
+<nav id="trail" aria-label="Dossier sélectionné"></nav>
+<div id="folders"></div>
+<div class="row"><small id="free"></small><button data-storage id="new">＋ Nouveau dossier</button></div>
+<form id="create" class="row" hidden><input id="name" required placeholder="Nom du dossier" aria-label="Nom du dossier" maxlength="120"><button>Créer ici</button></form>
+<div id="notice" role="status"></div>
+<div class="row actions"><button data-storage id="test">Tester l’écriture</button><button class="primary" data-storage id="save">Choisir ce dossier</button></div>
+</section>
+<div><section><h2>Réception</h2>
+<label for="alias">Nom visible dans LocalSend</label><input id="alias" maxlength="48">
+<label for="limit">Limite par envoi (Mio)</label><input id="limit" type="number" min="1" max="1048576">
+<p><small>1 024 Mio = 1 Gio. Le PIN se modifie dans l’onglet Configuration de Home Assistant.</small></p><button class="primary" id="receiver">Enregistrer la réception</button><div id="feedback" role="status"></div>
+</section>
+<section><h2>Activité récente</h2><div id="events"></div><small>30 derniers événements depuis le démarrage.</small></section></div></div>
+<footer>LocalSendHA 0.3.0 · Projet indépendant compatible avec <a href="https://localsend.org/fr" target="_blank" rel="noopener">LocalSend</a> · <a href="https://github.com/SolutionsANRS/LocalSendHA" target="_blank" rel="noopener">GitHub</a></footer></main>
+<script>
+const $=id=>document.getElementById(id)
+let dirs=[],busy=false,available=[]
+function note(msg,error=false){$('notice').textContent=msg;$('notice').className=error?'bad':''}
+function values(){return {alias:$('alias').value.trim(),max_mb:Number($('limit').value),share_name:$('share').value,folder:dirs.join('/')||'.'}}
+async function api(action){
+ const r=await fetch('./api',{method:'POST',headers:{'Content-Type':'application/json','X-LocalSendHA':'1'},body:JSON.stringify({action,...values()}),signal:AbortSignal.timeout(25000)})
+ const data=await r.json();if(!r.ok)throw Error(data.error||'Connexion impossible');return data
+}
+async function run(fn){
+ if(busy)return;busy=true;note('')
+ const disable=x=>document.querySelectorAll('button:not(#receiver),input:not(#alias):not(#limit),select').forEach(el=>el.disabled=x || (el.hasAttribute('data-storage') && !available.length))
+ disable(true)
+ try{await fn()}catch(e){note(e.name==='TimeoutError'?'Le NAS tarde à répondre. Vérifiez le montage.':e.message,true)}
+ finally{busy=false;disable(false)}
+}
+function button(text,fn){const b=document.createElement('button');b.textContent=text;b.onclick=()=>run(fn);return b}
+function space(data){$('free').textContent=(data.free/1073741824).toLocaleString('fr',{maximumFractionDigits:2})+' Gio libres'}
+async function list(action='list'){
+ $('trail').replaceChildren();$('folders').replaceChildren();$('free').textContent=''
+ if(!$('share').value)throw Error('Ajoutez un stockage réseau de type Partage dans Paramètres → Système → Stockage, puis actualisez.')
+ ;[$('share').value,...dirs].forEach((part,i)=>{
+ if(i)$('trail').append(' / ')
+ $('trail').append(button(part,()=>{dirs=dirs.slice(0,i);return list()}))})
+ const data=await api(action);space(data)
+ for(const name of data.items){
+ const b=button(name,()=>{dirs.push(name);return list()})
+ b.insertAdjacentHTML('afterbegin','<svg width="23" height="22" viewBox="0 0 24 24" fill="#50b5aa"><path d="M2 5q0-2 2-2h6l3 3h7q2 0 2 2v11q0 2-2 2H4q-2 0-2-2z"/></svg>')
+ $('folders').append(b)}
+ if(!data.items.length){const p=document.createElement('p');p.textContent='Aucun sous-dossier. Vous pouvez enregistrer ici.';$('folders').append(p)}
+}
+async function refresh(preferred){
+ const data=await api('shares')
+ $('share').replaceChildren(...data.items.map(s=>new Option(s,s)))
+ available=data.items
+ const missing=!available.includes(preferred)
+ $('guide').open=!available.length
+ $('help').textContent=available.length?'＋ Ajouter un stockage réseau':'Connecter votre NAS à Home Assistant'
+ if(!available.length){
+  $('share').add(new Option('Aucun partage réseau détecté',''))
+  $('trail').replaceChildren();$('folders').replaceChildren();$('free').textContent=''
+  $('create').hidden=true
+  note('Le récepteur est actif, mais les envois sont suspendus sans stockage réseau.',true)
+  return
+ }
+ if(missing)dirs=[]
+ $('share').value=missing?available[0]:preferred
+ try{await list()}catch(e){
+  if(!dirs.length)throw e
+  note('Dossier inaccessible ou absent. Sélectionnez le partage ci-dessus pour revenir à la racine, ou testez l’écriture pour créer le dossier.',true);return
+ }
+ if(missing)note('Choisissez un dossier puis enregistrez-le pour utiliser ce partage.')
+}
+async function state(init=false){
+ const {values:v,events}=await api('state')
+ $('path').textContent=v.share_name+(v.folder==='.'?'':' / '+v.folder.split('/').join(' / '))
+ $('device').textContent=v.alias
+ $('status').textContent='● Récepteur actif';$('status').className=''
+ $('events').replaceChildren()
+ for(const e of events){const a=document.createElement('article'),t=document.createElement('time');t.textContent=new Date(e.at*1000).toLocaleString('fr');a.append(t,e.message);if(!e.ok)a.className='bad';$('events').append(a)}
+ if(!events.length)$('events').textContent='En attente du premier envoi.'
+ if(init){$('alias').value=v.alias;$('limit').value=v.max_mb;dirs=v.folder==='.'?[]:v.folder.split('/');await refresh(v.share_name)}
+}
+$('refresh').onclick=()=>run(()=>refresh($('share').value))
+$('share').onchange=()=>run(()=>{dirs=[];return list()})
+$('new').onclick=()=>{$('create').hidden=!$('create').hidden;$('name').focus()}
+$('create').onsubmit=e=>{e.preventDefault();run(async()=>{
+ const n=$('name').value.trim();if(!n||/[\\/]/.test(n)||n==='.'||n==='..')throw Error('Choisissez un nom simple sans barre oblique.')
+ dirs.push(n);await list('create');$('name').value='';$('create').hidden=true;note('Dossier ouvert. Enregistrez pour le sélectionner.')})}
+for(const action of ['test','save'])$(action).onclick=()=>run(async()=>{
+ if(!$('share').value)throw Error('Sélectionnez un partage.')
+ note('Vérification du dossier…');const data=await api(action);space(data)
+ if(action==='save')await state()
+ note(action==='save'?'Paramètres enregistrés. La destination est active.':'Écriture, lecture et suppression réussies.')
+})
+$('receiver').onclick=async()=>{
+ const b=$('receiver'),feedback=$('feedback')
+ b.disabled=true;feedback.className='';feedback.textContent='Enregistrement…'
+ try{
+  const v=await api('receiver')
+  $('device').textContent=v.alias
+  feedback.textContent='Nom et limite enregistrés. Actualisez les appareils dans LocalSend.'
+ }catch(e){feedback.className='bad';feedback.textContent=e.message}
+ finally{b.disabled=false}
+}
+run(()=>state(true))
+setInterval(()=>{if(!busy)state().catch(()=>{$('status').textContent='Connexion perdue';$('status').className='bad'})},5000)
+</script></html>
+
+
+
+
+
