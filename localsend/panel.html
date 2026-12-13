@@ -25,7 +25,7 @@ details{border-radius:16px;background:var(--soft);padding:13px 16px;margin:12px 
 </style>
 <main>
 <header><div class="brand"><img src="./icon.png" alt="" width="44" height="44"><span>LocalSend<b>HA</b></span></div><span id="status">Connexion…</span></header>
-<div id="active" class="row"><div><small>Destination configurée</small><div id="path">Chargement…</div></div><div><small>Nom de l’appareil</small><div id="device"></div></div></div>
+<p class="bad" role="alert" id="problem" style="border-radius:16px;padding:16px" hidden></p><div id="active" class="row"><div><small>Destination configurée</small><div id="path">Chargement…</div></div><div><small>Nom de l’appareil</small><div id="device"></div></div></div>
 <div class="grid"><section><h2>Où enregistrer les fichiers ?</h2>
 <details id="guide"><summary id="help">＋ Ajouter un stockage réseau</summary>
 <ol><li>Dans Home Assistant, ouvrez <b>Paramètres → Système → Stockage</b>, puis <b>Ajouter un stockage réseau</b>.</li>
@@ -48,7 +48,7 @@ details{border-radius:16px;background:var(--soft);padding:13px 16px;margin:12px 
 <p><small>1 024 Mio = 1 Gio. Le PIN se modifie dans l’onglet Configuration de Home Assistant.</small></p><button class="primary" id="receiver">Enregistrer la réception</button><div id="feedback" role="status"></div>
 </section>
 <section><h2>Activité récente</h2><div id="events"></div><small>30 derniers événements depuis le démarrage.</small></section></div></div>
-<footer>LocalSendHA 0.3.0 · Projet indépendant compatible avec <a href="https://localsend.org/fr" target="_blank" rel="noopener">LocalSend</a> · <a href="https://github.com/SolutionsANRS/LocalSendHA" target="_blank" rel="noopener">GitHub</a></footer></main>
+<footer>LocalSendHA 0.3.1 · Projet indépendant compatible avec <a href="https://localsend.org/fr" target="_blank" rel="noopener">LocalSend</a> · <a href="https://github.com/SolutionsANRS/LocalSendHA" target="_blank" rel="noopener">GitHub</a></footer></main>
 <script>
 const $=id=>document.getElementById(id)
 let dirs=[],busy=false,available=[]
@@ -91,7 +91,7 @@ async function refresh(preferred){
   $('share').add(new Option('Aucun partage réseau détecté',''))
   $('trail').replaceChildren();$('folders').replaceChildren();$('free').textContent=''
   $('create').hidden=true
-  note('Le récepteur est actif, mais les envois sont suspendus sans stockage réseau.',true)
+  note('Ajoutez un stockage réseau pour recevoir des fichiers.',true)
   return
  }
  if(missing)dirs=[]
@@ -103,10 +103,11 @@ async function refresh(preferred){
  if(missing)note('Choisissez un dossier puis enregistrez-le pour utiliser ce partage.')
 }
 async function state(init=false){
- const {values:v,events}=await api('state')
+ const {values:v,events,problem}=await api('state')
  $('path').textContent=v.share_name+(v.folder==='.'?'':' / '+v.folder.split('/').join(' / '))
  $('device').textContent=v.alias
- $('status').textContent='● Récepteur actif';$('status').className=''
+ $('status').textContent=problem?'Réception suspendue':'● Récepteur actif';$('status').className=problem?'bad':''
+ $('problem').hidden=!problem;$('problem').textContent=problem||''
  $('events').replaceChildren()
  for(const e of events){const a=document.createElement('article'),t=document.createElement('time');t.textContent=new Date(e.at*1000).toLocaleString('fr');a.append(t,e.message);if(!e.ok)a.className='bad';$('events').append(a)}
  if(!events.length)$('events').textContent='En attente du premier envoi.'

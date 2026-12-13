@@ -1,3 +1,9 @@
+# 0.3.1
+
+- L’interface démarre même si le PIN est absent ou invalide. La réception reste suspendue jusqu’à la saisie de six chiffres dans Configuration, suivie d’un redémarrage.
+- L’interface signale un port LocalSend déjà occupé. Elle utilise désormais le port Ingress 51848 pour éviter un conflit avec la version locale 0.3.0.
+- La réception par IP reste disponible si la découverte multicast échoue.
+
 # 0.3.0
 
 - Nom et limite enregistrables indépendamment du NAS, avec nouvelle annonce réseau.

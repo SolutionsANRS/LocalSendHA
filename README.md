@@ -8,7 +8,7 @@ Recevez des fichiers envoyés depuis [LocalSend](https://localsend.org/fr) sur u
 
 1. Cliquez sur le bouton ci-dessus et ajoutez le dépôt. Sinon, ouvrez **Paramètres → Applications → Boutique → ⋮ → Dépôts** et collez https://github.com/SolutionsANRS/LocalSendHA.
 2. Actualisez la boutique, puis installez **LocalSendHA** depuis ce dépôt. La construction sur le Pi peut prendre plusieurs minutes.
-3. Dans **Configuration**, définissez votre propre PIN de six chiffres et enregistrez avant de démarrer. Activez le démarrage automatique, puis ouvrez l’interface web.
+3. Dans **Configuration**, définissez votre propre PIN de six chiffres et enregistrez. Sans PIN valide, seule l’interface démarre. Redémarrez après avoir configuré le PIN pour activer la réception. Activez le démarrage automatique, puis ouvrez l’interface web.
 
 ### Si vous avez installé la version locale avec Samba
 
@@ -45,7 +45,7 @@ Sur le même réseau, actualisez la liste des appareils dans LocalSend, envoyez 
 
 ## Confidentialité et état du projet
 
-Utilisez un réseau de confiance, sans redirection de ports Internet. HTTPS utilise un certificat auto-signé. L’application partage le réseau hôte et dispose d’un accès en écriture à /share. L’interface sur le port 51847 accepte uniquement le proxy Ingress de Home Assistant. Toute personne ayant le PIN peut déposer des fichiers. Les journaux peuvent contenir les noms des fichiers reçus.
+Utilisez un réseau de confiance, sans redirection de ports Internet. HTTPS utilise un certificat auto-signé. L’application partage le réseau hôte et dispose d’un accès en écriture à /share. L’interface sur le port 51848 accepte uniquement le proxy Ingress de Home Assistant. Toute personne ayant le PIN peut déposer des fichiers. Les journaux peuvent contenir les noms des fichiers reçus.
 
 Version expérimentale. Le client de test et le stockage simulé vérifient les transferts, les erreurs, les préférences et la gestion du dossier. La validation sur matériel réel avec les applications officielles, CIFS et NFS reste à faire.
 

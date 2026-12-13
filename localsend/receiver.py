@@ -128,6 +128,7 @@ class Settings:
         self.defaults = {k: cfg[k] for k in self.keys}
         self.path = data / "preferences.json"
         self.events = deque(maxlen=30)
+        self.problem = ""
         if self.path.exists():
             saved = json.loads(self.path.read_text(encoding="utf8"))
             for key in self.keys:
@@ -167,15 +168,29 @@ class Discovery(asyncio.DatagramProtocol):
                 self.send(False)
 
 
-async def discover(info, settings=None):
+async def open_discovery(info):
     sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-    sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-    sock.bind(("", GROUP[1]))
-    sock.setsockopt(socket.IPPROTO_IP, socket.IP_ADD_MEMBERSHIP,
-                    socket.inet_aton(GROUP[0]) + bytes(4))
-    sock.setblocking(False)
-    transport, protocol = await asyncio.get_running_loop().create_datagram_endpoint(
-        lambda: Discovery(info), sock=sock)
+    try:
+        sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        sock.bind(("", GROUP[1]))
+        sock.setsockopt(socket.IPPROTO_IP, socket.IP_ADD_MEMBERSHIP,
+                        socket.inet_aton(GROUP[0]) + bytes(4))
+        sock.setblocking(False)
+        return await asyncio.get_running_loop().create_datagram_endpoint(
+            lambda: Discovery(info), sock=sock)
+    except BaseException:
+        sock.close()
+        raise
+
+
+async def discover(info, settings=None):
+    try:
+        transport, protocol = await open_discovery(info)
+    except OSError as exc:
+        if settings:
+            settings.record(f"Découverte UDP indisponible ({exc}). Utilisez l’adresse IP du serveur.")
+        yield
+        return
     if settings:
         settings.announce = lambda: protocol.send(True)
     try:
@@ -184,12 +199,14 @@ async def discover(info, settings=None):
         transport.close()
 
 
-def application(cfg, fingerprint, storage=destination, settings=None):
+def application(cfg, fingerprint, storage=destination, settings=None, info=None):
     record = settings.record if settings else lambda *args: None
     pin = cfg["pin"]
     if not re.fullmatch("[0-9]{6}", pin):
-        raise SystemExit("Configurez un PIN de 6 chiffres dans Home Assistant.")
-    info = dict(alias=cfg["alias"], version="2.0", deviceModel="Home Assistant",
+        raise ValueError("PIN invalide")
+    if info is None:
+        info = {}
+    info.update(alias=cfg["alias"], version="2.0", deviceModel="Home Assistant",
                 deviceType="server", fingerprint=fingerprint, port=GROUP[1],
                 protocol="https", download=False)
     sessions, failures = {}, {}
@@ -329,9 +346,6 @@ def application(cfg, fingerprint, storage=destination, settings=None):
     app.add_routes([web.get(API+"info", register), web.post(API+"register", register),
                     web.post(API+"prepare-upload", prepare), web.post(API+"upload", transfer),
                     web.post(API+"cancel", transfer)])
-    app.cleanup_ctx.append(lambda app: discover(info, settings))
-    if settings:
-        app.cleanup_ctx.append(lambda app: serve_panel(settings, info))
     return app
 
 
@@ -396,7 +410,7 @@ def panel(settings, info, trusted="172.30.32.2", backend=browse):
             action = body["action"]
             if action == "state":
                 return web.json_response(dict(values={k:settings.cfg[k] for k in settings.keys},
-                                              events=list(settings.events)))
+                                              problem=settings.problem, events=list(settings.events)))
             if action == "receiver":
                 alias, limit = body["alias"], body["max_mb"]
                 if not isinstance(alias, str) or not 1 <= len(alias.strip()) <= 48:
@@ -428,14 +442,55 @@ def panel(settings, info, trusted="172.30.32.2", backend=browse):
     return app
 
 
-async def serve_panel(settings, info):
-    runner = web.AppRunner(panel(settings, info), access_log=None)
-    await runner.setup()
-    try:
-        await web.TCPSite(runner, "0.0.0.0", 51847).start()
+async def serve_receiver(settings, info, data, host, port):
+    cfg = settings.cfg
+    pin = cfg.get("pin")
+    if not isinstance(pin, str) or not re.fullmatch("[0-9]{6}", pin):
+        settings.problem = ("Réception suspendue. Dans Home Assistant, ouvrez LocalSendHA → "
+                            "Configuration, saisissez un PIN de 6 chiffres, enregistrez et redémarrez l’application.")
+        settings.record(settings.problem)
         yield
+        return
+    runner = None
+    try:
+        try:
+            mask = os.umask(0o077)
+            try:
+                context, fingerprint = certificate(data)
+            finally:
+                os.umask(mask)
+            receiver = application(cfg, fingerprint, settings=settings, info=info)
+            runner = web.AppRunner(receiver, access_log=None, auto_decompress=False)
+            await runner.setup()
+            await web.TCPSite(runner, host, port, ssl_context=context).start()
+        except (OSError, subprocess.SubprocessError, ValueError) as exc:
+            if isinstance(exc, OSError) and exc.errno == errno.EADDRINUSE:
+                settings.problem = (f"Port TCP {port} occupé. Arrêtez l’ancienne installation "
+                                    "LocalSend ou LocalSendHA puis redémarrez cette application.")
+            else:
+                settings.problem = f"Démarrage HTTPS impossible ({exc}). Consultez le journal."
+            settings.record(settings.problem)
+            yield
+            return
+        log.info("Récepteur HTTPS démarré sur le port %s", port)
+        discovery = discover(info, settings)
+        await anext(discovery)
+        try:
+            yield
+        finally:
+            await discovery.aclose()
     finally:
-        await runner.cleanup()
+        if runner:
+            await runner.cleanup()
+
+
+def startup(data, host="0.0.0.0", port=GROUP[1], trusted="172.30.32.2"):
+    cfg = json.loads((data / "options.json").read_text())
+    settings = Settings(cfg, data)
+    info = {}
+    ui = panel(settings, info, trusted)
+    ui.cleanup_ctx.append(lambda app: serve_receiver(settings, info, data, host, port))
+    return ui
 
 
 def certificate(data):
@@ -456,14 +511,14 @@ def certificate(data):
 
 if __name__ == "__main__":
     logging.basicConfig(level=logging.INFO)
-    os.umask(0o077)
-    data = Path("/data")
-    cfg = json.loads((data / "options.json").read_text())
-    context, fingerprint = certificate(data)
     os.umask(0o022)
-    settings = Settings(cfg, data)
-    web.run_app(application(cfg, fingerprint, settings=settings), host="0.0.0.0", port=GROUP[1],
-                ssl_context=context, access_log=None, auto_decompress=False)
+    data = Path("/data")
+    try:
+        web.run_app(startup(data), host="0.0.0.0", port=51848, access_log=None)
+    except OSError as exc:
+        if exc.errno != errno.EADDRINUSE:
+            raise
+        raise SystemExit("Port 51848 occupé. Arrêtez l’autre instance de LocalSendHA avant de démarrer.")
 
 
 

@@ -2,6 +2,8 @@ import asyncio
 import hashlib
 import json
 import tempfile
+import socket
+from unittest.mock import patch
 from pathlib import Path
 from contextlib import contextmanager
 import aiohttp
@@ -12,7 +14,33 @@ from localsend import receiver as r
 
 async def test(root):
     cfg = yaml.safe_load(Path("localsend/config.yaml").read_text(encoding="utf8"))["options"]
+    host = "127.0.0.1"
+    async def status(ui):
+        response = await ui.post("/api", json={"action":"state"}, headers={"X-LocalSendHA":"1"})
+        return (await response.json())["problem"]
+
+    for pin in (cfg["pin"], "123", None):
+        (root/"options.json").write_text(json.dumps(dict(cfg, pin=pin)))
+        async with TestClient(TestServer(r.startup(root, host, 0, host))) as ui:
+            assert (await ui.get("/")).status == 200
+            assert "PIN" in await status(ui)
+            assert not (root/"identity.pem").exists()
     cfg["pin"] = "012345"
+    (root/"options.json").write_text(json.dumps(cfg))
+    with socket.socket() as occupied:
+        occupied.bind((host, 0))
+        occupied.listen()
+        port = occupied.getsockname()[1]
+        async with TestClient(TestServer(r.startup(root, host, port, host))) as ui:
+            assert "Port TCP" in await status(ui)
+    with patch.object(r, "open_discovery", side_effect=OSError("test multicast")):
+        async with TestClient(TestServer(r.startup(root, host, port, host))) as ui:
+            assert not await status(ui)
+            async with aiohttp.ClientSession() as client:
+                url = f"https://{host}:{port}" + r.API
+                assert (await client.get(url+"info", ssl=False)).status == 200
+                assert (await client.post(url+"prepare-upload", ssl=False)).status == 401
+    print("OK startup, invalid PIN, port conflict, restart with PIN, HTTPS without UDP")
     offline = False
 
     @contextmanager

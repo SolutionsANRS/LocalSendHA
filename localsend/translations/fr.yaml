@@ -9,6 +9,6 @@ configuration:
     description: Chemin relatif au partage, par exemple Archives/Photos. Utilisez . pour la racine.
   pin:
     name: Code PIN LocalSend
-    description: Choisissez 6 chiffres avant le premier démarrage.
+    description: Saisissez 6 chiffres puis enregistrez et redémarrez pour activer la réception.
   max_mb:
     name: Taille maximale par envoi (Mio)
